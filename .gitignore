@@ -1,0 +1,12 @@
+__pycache__/
+
+.env
+poetry.lock
+db.sqlite3
+
+__pycache__/
+*.pyc
+*.sqlite3
+staticfiles/
+
+dist/
