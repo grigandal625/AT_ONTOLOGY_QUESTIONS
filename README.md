@@ -62,7 +62,7 @@ poetry build
 - `GET /api/ontologies/{id}/`, `GET /api/ontologies/{id}/tree/` — детали и дерево курса (read-only, у узлов есть `questions_count`); `GET /api/ontologies/{id}/questions/` — все вопросы онтологии списком (`id`, `element_id`, `question`, `difficulty`, `answers`, `bush`) в порядке добавления;
 - `GET/POST /api/ontologies/{id}/elements/{element_id}/questions/` — список/создание вопросов элемента;
 - `GET/PATCH/DELETE /api/ontologies/{id}/elements/{element_id}/questions/{question_id}/` — чтение/изменение/удаление вопроса;
-- `GET/POST/PATCH/DELETE /api/ontology-model-settings/` — настройки совместимости моделей онтологий (та же `OntologyModelSettings` в БД `structure`; чтение открыто, мутации только суперпользователю с валидным токеном), `GET /api/ontology-model-settings/defaults/` — значения по умолчанию;
+- `GET/POST /api/ontology-model-settings/`, `GET/PATCH/DELETE /api/ontology-model-settings/{id}/` — настройки совместимости моделей онтологий (та же `OntologyModelSettings` в БД `structure`; чтение открыто, мутации только суперпользователю с валидным токеном), `GET /api/ontology-model-settings/defaults/` — значения по умолчанию;
 - `GET /api/ontology-models/{id}/vertex-types/`, `/relationship-types/`, `/properties/?type_name=...` — варианты типов/свойств из БД для селектов настроек;
 - `/api/schema/`, `/api/swagger/`, `/api/redoc/` — OpenAPI/Swagger/Redoc.
 
