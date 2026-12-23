@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "at-ontology-questions"
-version = "0.1.0"
+version = "0.1.1"
 description = "Component for forming test questions for course/discipline ontology elements"
 authors = ["grigandal625"]
 readme = "README.md"
