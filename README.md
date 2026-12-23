@@ -46,7 +46,7 @@ poetry build
 При старте `python -m at_ontology_questions` выполняются:
 - миграции `default`, `ontology` и `course_structure` в `structure`;
 - загрузка отсутствующих стандартных моделей онтологий (`normative-types`, `applied-course-discipline-types-v20_12_2026`) из пакета `at-ontology`;
-- создание временного суперпользователя `admin` / `1=qpALzm` в служебной БД, если его нет;
+- создание суперпользователя Django по `DJANGO_SUPERUSER_*` (`createsuperuser --no-input`); если переменные не заданы — fallback-создание временного суперпользователя `admin` / `1=qpALzm` в служебной БД, если его нет;
 - запуск ASGI-сервера с lifespan-компонентом `ATOntologyQuestions` (`at_queue`).
 
 Модели также можно загрузить вручную командой `load_ontology_model` (из `at-ontology`), указав путь к YAML-файлу из `at_ontology/model_definitions` (файлы внутри установленного пакета или в `AT-ONTOLOGY/at_ontology/model_definitions/`).

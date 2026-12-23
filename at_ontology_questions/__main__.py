@@ -83,6 +83,10 @@ if __name__ == "__main__":
     management.call_command("migrate", database="default", interactive=False)
     management.call_command("migrate", database="ontology", interactive=False)
     management.call_command("migrate", "course_structure", database="structure", interactive=False)
+    try:
+        management.call_command("createsuperuser", "--no-input")
+    except management.base.CommandError:
+        pass
     from at_ontology_questions.core.startup import prepare_environment
 
     prepare_environment()
