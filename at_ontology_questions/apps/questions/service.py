@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from at_ontology.apps.ontology.models import Ontology
 from at_ontology.apps.ontology.models import Vertex
 from at_ontology.apps.ontology.models import VertexPropertyAssignment
+from at_ontology.apps.ontology_model.family import find_vertex_type_in_family
 from at_ontology.apps.ontology_model.models import DataType
 from at_ontology.apps.ontology_model.models import OntologyModel
 from at_ontology.apps.ontology_model.models import VertexType
@@ -114,9 +115,14 @@ async def _is_question_data_type(data_type: DataType | None) -> bool:
 
 async def _question_definition_for_role(ontology_model: OntologyModel, settings: dict, role: CourseElementType):
     vertex_type_name = settings[VERTEX_ROLE_SETTINGS_KEYS[role]]
-    vertex_type = await VertexType.objects.filter(ontology_model=ontology_model, name=vertex_type_name).afirst()
+    vertex_type = await find_vertex_type_in_family(
+        ontology_model.id, vertex_type_name
+    )
     if vertex_type is None:
-        raise Conflict(f"В модели онтологии отсутствует тип вершины: {vertex_type_name}")
+        raise Conflict(
+            "В модели онтологии или её импортах отсутствует тип вершины: "
+            f"{vertex_type_name}"
+        )
     field_name = settings[VERTEX_ROLE_QUESTION_FIELD_KEYS[role]]
     definition = await _find_property_definition(vertex_type, field_name)
     if definition is None:
@@ -212,19 +218,25 @@ async def list_ontology_questions(ontology_id, user_id: int | None) -> list[dict
     _check_read_access(ontology, user_id)
     ontology_model = await _get_course_model(ontology)
     settings = await get_effective_settings(ontology_model.name)
+    role_by_type_id = {}
     definitions_by_role = {}
     for role in CourseElementType:
+        vertex_type_name = settings[VERTEX_ROLE_SETTINGS_KEYS[role]]
+        vertex_type = await find_vertex_type_in_family(
+            ontology_model.id, vertex_type_name
+        )
+        if vertex_type is None:
+            continue
         try:
-            definitions_by_role[role] = await _question_definition_for_role(
+            definition = await _question_definition_for_role(
                 ontology_model, settings, role
             )
         except Conflict:
             continue
+        role_by_type_id[vertex_type.id] = role
+        definitions_by_role[role] = definition
     if not definitions_by_role:
         return []
-    role_by_type_name = {
-        settings[VERTEX_ROLE_SETTINGS_KEYS[role]]: role for role in CourseElementType
-    }
     definition_ids = {definition.pk for definition in definitions_by_role.values()}
     result = []
     async for (
@@ -232,16 +244,15 @@ async def list_ontology_questions(ontology_id, user_id: int | None) -> list[dict
         vertex_id,
         definition_id,
         value,
-        type_name,
+        type_id,
     ) in VertexPropertyAssignment.objects.filter(
         vertex__ontology=ontology,
-        vertex__type__ontology_model=ontology_model,
-        vertex__type__name__in=set(role_by_type_name),
+        vertex__type_id__in=set(role_by_type_id),
         definition_id__in=definition_ids,
     ).values_list(
-        "id", "vertex_id", "definition_id", "value", "vertex__type__name"
+        "id", "vertex_id", "definition_id", "value", "vertex__type_id"
     ):
-        role = role_by_type_name.get(type_name)
+        role = role_by_type_id.get(type_id)
         definition = definitions_by_role.get(role)
         if definition is None or definition.pk != definition_id:
             continue
@@ -348,23 +359,27 @@ async def resolve_element_context(
         _check_read_access(ontology, user_id)
     ontology_model = await _get_course_model(ontology)
     settings = await get_effective_settings(ontology_model.name)
-    name_to_role = {
-        settings[VERTEX_ROLE_SETTINGS_KEYS[role]]: role for role in CourseElementType
-    }
+    role_by_type_id = {}
+    for role in CourseElementType:
+        vertex_type_name = settings[VERTEX_ROLE_SETTINGS_KEYS[role]]
+        vertex_type = await find_vertex_type_in_family(
+            ontology_model.id, vertex_type_name
+        )
+        if vertex_type is not None:
+            role_by_type_id[vertex_type.id] = role
     element_uuid = _parse_uuid_or_not_found(element_id, "Элемент не найден")
     element = (
         await Vertex.objects.filter(
             pk=element_uuid,
             ontology=ontology,
-            type__ontology_model=ontology_model,
-            type__name__in=set(name_to_role),
+            type_id__in=set(role_by_type_id),
         )
         .select_related("type", "type__ontology_model", "ontology")
         .afirst()
     )
     if element is None:
         raise NotFound("Элемент не найден")
-    role = name_to_role[element.type.name]
+    role = role_by_type_id[element.type_id]
     question_definition = await _question_definition_for_role(ontology_model, settings, role)
     return ElementContext(
         ontology=ontology,
